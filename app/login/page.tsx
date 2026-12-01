@@ -1,62 +1,93 @@
+
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase";
 
-export default function LoginPage() {
+export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [message, setMessage] = useState("");
-  const supabase = createClient();
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const router = useRouter();
 
-  async function handleLogin(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setMessage("Signing in...");
+    setBusy(true);
+    setMsg("");
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+    try {
+      const supabase = createClient();
 
-    if (error) {
-      setMessage(error.message);
-    } else {
-      window.location.href = "/";
+      const { error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+
+      if (error) throw error;
+
+      router.push("/dashboard");
+      router.refresh();
+    } catch (err) {
+      setMsg(
+        err instanceof Error
+          ? err.message
+          : "Could not sign in. Check your Supabase setup."
+      );
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
-    <main className="mx-auto max-w-md p-6">
-      <h1 className="mb-6 text-3xl font-bold">Sign in to ReviewPoint</h1>
+    <main className="page">
+      <form className="form" onSubmit={submit}>
+        <h1 style={{ fontSize: 29, marginTop: 0 }}>Welcome back</h1>
+        <p className="sub">Sign in to your ReviewPoint account.</p>
 
-      <form onSubmit={handleLogin} className="space-y-4">
-        <input
-          type="email"
-          placeholder="Email address"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="w-full rounded border p-3"
-        />
+        <div className="field">
+          <label>Email address</label>
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
 
-        <input
-          type="password"
-          placeholder="Password"
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="w-full rounded border p-3"
-        />
+        <div className="field">
+          <label>Password</label>
+          <input
+            type="password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
 
         <button
-          type="submit"
-          className="w-full rounded bg-black p-3 text-white"
+          className="btn btn-primary"
+          style={{ width: "100%" }}
+          disabled={busy}
         >
-          Sign in
+          {busy ? "Signing in..." : "Sign in"}
         </button>
-      </form>
 
-      <p className="mt-4">{message}</p>
+        {msg && (
+          <p className="notice" style={{ marginTop: 15 }}>
+            {msg}
+          </p>
+        )}
+
+        <p className="muted" style={{ fontSize: 13 }}>
+          New to ReviewPoint?{" "}
+          <Link className="link" href="/signup">
+            Create an account
+          </Link>
+        </p>
+      </form>
     </main>
   );
 }

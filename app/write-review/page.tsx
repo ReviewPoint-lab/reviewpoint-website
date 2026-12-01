@@ -3,144 +3,226 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Turnstile } from "@marsidev/react-turnstile";
 import { createClient } from "@/lib/supabase";
 
 type Company = {
   id: string;
   name: string;
+  slug: string;
 };
 
-export default function WriteReviewPage() {
-  const [companies, setCompanies] = useState<Company[]>([]);
-  const [companyId, setCompanyId] = useState("");
+export default function WriteReview() {
+  const [company, setCompany] = useState<Company | null>(null);
+  const [userId, setUserId] = useState("");
   const [rating, setRating] = useState("5");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(false);
-
-  const supabase = createClient();
+  const [turnstileToken, setTurnstileToken] = useState("");
 
   useEffect(() => {
-    async function loadCompanies() {
-      const { data, error } = await supabase
-        .from("companies")
-        .select("id, name")
-        .order("name");
+    async function loadForm() {
+      const supabase = createClient();
+      const slug = new URLSearchParams(window.location.search).get("company");
 
-      if (error) {
-        setMessage(error.message);
+      if (!slug) {
+        setMessage("No company was selected. Please return to the companies page.");
+        setLoading(false);
         return;
       }
 
-      setCompanies(data || []);
+      const { data: companyData, error: companyError } = await supabase
+        .from("companies")
+        .select("id, name, slug")
+        .eq("slug", slug)
+        .maybeSingle();
+
+      if (companyError || !companyData) {
+        setMessage("We could not find this company.");
+        setLoading(false);
+        return;
+      }
+
+      setCompany(companyData);
+
+      const { data: authData, error: authError } =
+        await supabase.auth.getUser();
+
+      if (authError || !authData.user) {
+        setMessage("Please sign in to submit a review.");
+      } else {
+        setUserId(authData.user.id);
+      }
+
+      setLoading(false);
     }
 
-    loadCompanies();
+    loadForm();
   }, []);
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setMessage("");
-    setLoading(true);
+  async function submitReview(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      setMessage("Please sign in before submitting a review.");
-      setLoading(false);
+    if (!company || !userId) {
+      setMessage("Please sign in before submitting your review.");
       return;
     }
 
-    const { error } = await supabase.from("reviews").insert({
-      company_id: companyId,
-      user_id: user.id,
-      rating: Number(rating),
-      title: title.trim(),
-      body: body.trim(),
-      status: "pending",
-    });
+    if (!turnstileToken) {
+      setMessage("Please complete the security check first.");
+      return;
+    }
 
-    if (error) {
-      setMessage(error.message);
-    } else {
-      setMessage("Your review has been submitted and is awaiting approval.");
+    setSaving(true);
+    setMessage("");
+
+    try {
+      const verification = await fetch("/api/verify-turnstile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: turnstileToken }),
+      });
+
+      const verificationResult = await verification.json();
+
+      if (!verification.ok || !verificationResult.success) {
+        setMessage("Security check failed. Please try again.");
+        setTurnstileToken("");
+        setSaving(false);
+        return;
+      }
+
+      const supabase = createClient();
+
+      const { error } = await supabase.from("reviews").insert({
+        company_id: company.id,
+        user_id: userId,
+        rating: Number(rating),
+        title: title.trim(),
+        body: body.trim(),
+        status: "pending",
+      });
+
+      if (error) {
+        setMessage("Your review could not be submitted: " + error.message);
+        setSaving(false);
+        return;
+      }
+
       setTitle("");
       setBody("");
       setRating("5");
+      setTurnstileToken("");
+      setMessage("Thank you! Your review has been submitted and is waiting for approval.");
+    } catch {
+      setMessage("We could not complete the security check. Please try again.");
+      setTurnstileToken("");
     }
 
-    setLoading(false);
+    setSaving(false);
+  }
+
+  if (loading) {
+    return <main className="page"><div className="wrap">Loading review form...</div></main>;
   }
 
   return (
-    <main className="section">
-      <div className="wrap">
-        <h1>Write a review</h1>
-        <p className="sub">
-          Share your honest experience with a company.
-        </p>
+    <main className="page">
+      <div className="wrap" style={{ maxWidth: 760 }}>
+        <h1>Share your experience</h1>
 
-        <form className="card" onSubmit={handleSubmit}>
-          <label>Choose a company</label>
-          <select
-            value={companyId}
-            onChange={(e) => setCompanyId(e.target.value)}
-            required
-          >
-            <option value="">Select a company</option>
-            {companies.map((company) => (
-              <option key={company.id} value={company.id}>
-                {company.name}
-              </option>
-            ))}
-          </select>
+        {company && (
+          <p className="sub">Reviewing: <strong>{company.name}</strong></p>
+        )}
 
-          <label>Rating</label>
-          <select
-            value={rating}
-            onChange={(e) => setRating(e.target.value)}
-          >
-            <option value="5">5 stars - Excellent</option>
-            <option value="4">4 stars - Very good</option>
-            <option value="3">3 stars - Average</option>
-            <option value="2">2 stars - Poor</option>
-            <option value="1">1 star - Very poor</option>
-          </select>
+        {message && (
+          <div className="notice" style={{ margin: "20px 0" }}>
+            {message}
+          </div>
+        )}
 
-          <label>Review title</label>
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Give your review a title"
-            maxLength={120}
-            required
-          />
+        {!userId ? (
+          <div>
+            <p>Please sign in to write a review.</p>
+            <Link className="btn btn-primary" href="/login">
+              Sign in
+            </Link>{" "}
+            <Link className="btn btn-outline" href="/signup">
+              Create an account
+            </Link>
+          </div>
+        ) : company ? (
+          <form onSubmit={submitReview}>
+            <div style={{ marginBottom: 18 }}>
+              <label htmlFor="rating">Your rating</label>
+              <select
+                id="rating"
+                value={rating}
+                onChange={(e) => setRating(e.target.value)}
+                required
+                style={{ display: "block", width: "100%", padding: 12, marginTop: 8 }}
+              >
+                <option value="5">5 - Excellent</option>
+                <option value="4">4 - Very good</option>
+                <option value="3">3 - Average</option>
+                <option value="2">2 - Poor</option>
+                <option value="1">1 - Very poor</option>
+              </select>
+            </div>
 
-          <label>Describe your experience</label>
-          <textarea
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            placeholder="Tell others about your experience..."
-            minLength={10}
-            maxLength={5000}
-            rows={6}
-            required
-          />
+            <div style={{ marginBottom: 18 }}>
+              <label htmlFor="title">Review title</label>
+              <input
+                id="title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                required
+                maxLength={120}
+                placeholder="Summarise your experience"
+                style={{ display: "block", width: "100%", padding: 12, marginTop: 8 }}
+              />
+            </div>
 
-          <button type="submit" disabled={loading}>
-            {loading ? "Submitting..." : "Submit review"}
-          </button>
+            <div style={{ marginBottom: 18 }}>
+              <label htmlFor="body">Your experience</label>
+              <textarea
+                id="body"
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                required
+                minLength={10}
+                maxLength={5000}
+                rows={7}
+                placeholder="Tell us about your genuine experience..."
+                style={{ display: "block", width: "100%", padding: 12, marginTop: 8 }}
+              />
+            </div>
 
-          {message && <p>{message}</p>}
-        </form>
+            <div style={{ marginBottom: 18 }}>
+              <p>Please complete this security check:</p>
+              <Turnstile
+                siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ""}
+                onSuccess={(token) => setTurnstileToken(token)}
+                onExpire={() => setTurnstileToken("")}
+                onError={() => setTurnstileToken("")}
+              />
+            </div>
 
-        <p>
-          Not signed in? <Link href="/login">Sign in</Link> or{" "}
-          <Link href="/signup">create an account</Link>.
+            <p className="muted">
+              Your review will be checked and approved before it appears publicly.
+            </p>
+
+            <button className="btn btn-primary" type="submit" disabled={saving || !turnstileToken}>
+              {saving ? "Submitting..." : "Submit review"}
+            </button>
+          </form>
+        ) : null}
+
+        <p style={{ marginTop: 25 }}>
+          <Link className="link" href="/companies">Back to companies</Link>
         </p>
       </div>
     </main>

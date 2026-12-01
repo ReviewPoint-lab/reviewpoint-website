@@ -1,0 +1,2 @@
+import Link from "next/link"; import {categories} from "@/lib/demo";
+export default function Categories(){return <main className="page"><div className="wrap"><h1>Browse categories</h1><p className="sub">Explore businesses across popular sectors.</p><div className="categories" style={{marginTop:28}}>{categories.map((c,i)=><Link href={`/companies?q=${encodeURIComponent(c)}`} className="category-card" key={c}><span className="category-icon">{["✈","▣","€","▤","⌂","⌘","◇","⚡"][i]}</span>{c}</Link>)}</div></div></main>}

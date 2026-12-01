@@ -1,41 +1,9 @@
-
-export const categories = [
-  "Travel",
-  "Telecommunications",
-  "Banking",
-  "Insurance",
-  "Real Estate",
-  "Retail",
-  "Technology",
-  "Utilities",
-];
-
 export const companies = [
-  {
-    id: "sample-air",
-    name: "Sample Airways",
-    initials: "SA",
-    category: "Travel",
-    rating: 4.2,
-    count: 125,
-    description: "Sample company profile for demonstration purposes.",
-  },
-  {
-    id: "sample-bank",
-    name: "Sample Bank",
-    initials: "SB",
-    category: "Banking",
-    rating: 3.9,
-    count: 98,
-    description: "Sample company profile for demonstration purposes.",
-  },
-  {
-    id: "sample-telecom",
-    name: "Sample Telecom",
-    initials: "ST",
-    category: "Telecommunications",
-    rating: 4.0,
-    count: 76,
-    description: "Sample company profile for demonstration purposes.",
-  },
+  {id:"northstar-travel",name:"Northstar Travel",category:"Travel & holidays",initials:"NT",rating:4.6,count:1284,description:"A sample travel company profile used to demonstrate how company listings will appear."},
+  {id:"bright-home",name:"BrightHome",category:"Home & retail",initials:"BH",rating:4.2,count:846,description:"A sample retail profile. Replace this demo listing with sourced business information."},
+  {id:"orbit-mobile",name:"Orbit Mobile",category:"Telecommunications",initials:"OM",rating:3.8,count:562,description:"A sample telecommunications profile for the ReviewPoint directory."},
+  {id:"finwise",name:"Finwise",category:"Financial services",initials:"FW",rating:4.4,count:391,description:"A sample financial services profile. Ratings shown here are illustrative."},
+  {id:"urbanstay",name:"UrbanStay",category:"Hotels & accommodation",initials:"US",rating:4.1,count:723,description:"A sample accommodation profile for layout testing."},
+  {id:"cloudcart",name:"CloudCart",category:"Online shopping",initials:"CC",rating:4.7,count:2140,description:"A sample online shopping profile for the first design build."}
 ];
+export const categories = ["Travel & holidays","Shopping & retail","Financial services","Telecommunications","Hotels & accommodation","Technology","Insurance","Utilities"];
