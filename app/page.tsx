@@ -47,7 +47,7 @@ export default function Home() {
             {companies.slice(0, 3).map((c) => (
               <Link
                 className="card"
-                href={`/companies/${c.id}`}
+                href={`/demo-companies/${c.id}`}
                 key={c.id}
               >
                 <div className="company-top">
