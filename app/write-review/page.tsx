@@ -66,8 +66,8 @@ export default function WriteReview() {
   async function submitReview(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!company || !userId) {
-      setMessage("Please sign in before submitting your review.");
+    if (!company) {
+      setMessage("Company information is missing. Please refresh the page.");
       return;
     }
 
@@ -91,15 +91,22 @@ export default function WriteReview() {
       if (!verification.ok || !verificationResult.success) {
         setMessage("Security check failed. Please try again.");
         setTurnstileToken("");
-        setSaving(false);
         return;
       }
 
       const supabase = createClient();
 
+      const { data: authData, error: authError } =
+        await supabase.auth.getUser();
+
+      if (authError || !authData.user) {
+        setMessage("Your session has expired. Please sign in again.");
+        return;
+      }
+
       const { error } = await supabase.from("reviews").insert({
         company_id: company.id,
-        user_id: userId,
+        user_id: authData.user.id,
         rating: Number(rating),
         title: title.trim(),
         body: body.trim(),
@@ -108,7 +115,6 @@ export default function WriteReview() {
 
       if (error) {
         setMessage("Your review could not be submitted: " + error.message);
-        setSaving(false);
         return;
       }
 
@@ -116,17 +122,23 @@ export default function WriteReview() {
       setBody("");
       setRating("5");
       setTurnstileToken("");
-      setMessage("Thank you! Your review has been submitted and is waiting for approval.");
+      setMessage(
+        "Thank you! Your review has been submitted and is waiting for approval."
+      );
     } catch {
       setMessage("We could not complete the security check. Please try again.");
       setTurnstileToken("");
+    } finally {
+      setSaving(false);
     }
-
-    setSaving(false);
   }
 
   if (loading) {
-    return <main className="page"><div className="wrap">Loading review form...</div></main>;
+    return (
+      <main className="page">
+        <div className="wrap">Loading review form...</div>
+      </main>
+    );
   }
 
   return (
@@ -135,7 +147,9 @@ export default function WriteReview() {
         <h1>Share your experience</h1>
 
         {company && (
-          <p className="sub">Reviewing: <strong>{company.name}</strong></p>
+          <p className="sub">
+            Reviewing: <strong>{company.name}</strong>
+          </p>
         )}
 
         {message && (
@@ -163,7 +177,12 @@ export default function WriteReview() {
                 value={rating}
                 onChange={(e) => setRating(e.target.value)}
                 required
-                style={{ display: "block", width: "100%", padding: 12, marginTop: 8 }}
+                style={{
+                  display: "block",
+                  width: "100%",
+                  padding: 12,
+                  marginTop: 8,
+                }}
               >
                 <option value="5">5 - Excellent</option>
                 <option value="4">4 - Very good</option>
@@ -182,7 +201,12 @@ export default function WriteReview() {
                 required
                 maxLength={120}
                 placeholder="Summarise your experience"
-                style={{ display: "block", width: "100%", padding: 12, marginTop: 8 }}
+                style={{
+                  display: "block",
+                  width: "100%",
+                  padding: 12,
+                  marginTop: 8,
+                }}
               />
             </div>
 
@@ -197,7 +221,12 @@ export default function WriteReview() {
                 maxLength={5000}
                 rows={7}
                 placeholder="Tell us about your genuine experience..."
-                style={{ display: "block", width: "100%", padding: 12, marginTop: 8 }}
+                style={{
+                  display: "block",
+                  width: "100%",
+                  padding: 12,
+                  marginTop: 8,
+                }}
               />
             </div>
 
@@ -215,14 +244,20 @@ export default function WriteReview() {
               Your review will be checked and approved before it appears publicly.
             </p>
 
-            <button className="btn btn-primary" type="submit" disabled={saving || !turnstileToken}>
+            <button
+              className="btn btn-primary"
+              type="submit"
+              disabled={saving || !turnstileToken}
+            >
               {saving ? "Submitting..." : "Submit review"}
             </button>
           </form>
         ) : null}
 
         <p style={{ marginTop: 25 }}>
-          <Link className="link" href="/companies">Back to companies</Link>
+          <Link className="link" href="/companies">
+            Back to companies
+          </Link>
         </p>
       </div>
     </main>
